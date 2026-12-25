@@ -8,6 +8,7 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 import sqlite3
 
 from flask import Flask, g, jsonify, request
+from auth_utils import hash_password, verify_password
 
 DATABASE = "recipes.db"
 
@@ -130,3 +131,4 @@ def delete_recipe(recipe_id):
 
 if __name__ == "__main__":
     app.run(debug=True)
+   
