@@ -9,6 +9,8 @@ import sqlite3
 
 from flask import Flask, g, jsonify, request
 from auth_utils import hash_password, verify_password
+from werkzeug.security import check_password_hash
+
 
 DATABASE = "recipes.db"
 
@@ -189,6 +191,53 @@ def register():
         201,
     )
 
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username")
+    password = data.get("password")
+
+    # Basic input check
+    if not username or not password:
+        return (
+            jsonify({"error": "username and password are required"}),
+            400,
+        )
+
+    db = get_db()
+
+    # Look up user by username
+    row = db.execute(
+        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+    # If no such user, fail generically
+    if row is None:
+        return (
+            jsonify({"error": "invalid username or password"}),
+            401,
+        )
+
+    # Check password against the stored hash
+    if not check_password_hash(row["password_hash"], password):
+        return (
+            jsonify({"error": "invalid username or password"}),
+            401,
+        )
+
+    # Success: return a safe identity (no password, no hash)
+    return (
+        jsonify(
+            {
+                "id": row["id"],
+                "username": row["username"],
+            }
+        ),
+        200,
+    )
+    
 if __name__ == "__main__":
     app.run(debug=True)
    
