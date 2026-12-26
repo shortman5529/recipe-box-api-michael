@@ -129,6 +129,66 @@ def delete_recipe(recipe_id):
     return "", 204
 
 
+@app.post("/register")
+def register():
+    data = request.get_json(silent=True)
+
+    # 1. Basic input validation
+    if not data:
+        return jsonify({"error": "a JSON body is required"}), 400
+
+    username = data.get("username")
+    email = data.get("email")
+    password = data.get("password")
+
+    if not username or not email or not password:
+        return (
+            jsonify(
+                {
+                    "error": "username, email, and password are required",
+                }
+            ),
+            400,
+        )
+
+    db = get_db()
+
+    # 2. Hash the password
+    password_hash = hash_password(password)
+
+    # 3. Insert user with a parameterized query
+    try:
+        cur = db.execute(
+            "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
+            (username, email, password_hash),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        # 4. Handle duplicate username/email
+        return (
+            jsonify(
+                {"error": "a user with that username or email already exists"}
+            ),
+            409,
+        )
+
+    # 5. Fetch the new user (without exposing password_hash)
+    row = db.execute(
+        "SELECT id, username, email FROM users WHERE id = ?",
+        (cur.lastrowid,),
+    ).fetchone()
+
+    return (
+        jsonify(
+            {
+                "id": row["id"],
+                "username": row["username"],
+                "email": row["email"],
+            }
+        ),
+        201,
+    )
+
 if __name__ == "__main__":
     app.run(debug=True)
    
